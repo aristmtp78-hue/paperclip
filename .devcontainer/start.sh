@@ -29,7 +29,7 @@ fi
 clean=(env -i HOME="$HOME" USER="$USER" PATH="$PATH" LANG=C.UTF-8
   PAPERCLIP_HOME="$state/data" PAPERCLIP_ALLOWED_HOSTNAMES="$host"
   PAPERCLIP_PUBLIC_URL="$url" HOST=127.0.0.1 PORT=3100
-  HEARTBEAT_SCHEDULER_ENABLED=false)
+  HEARTBEAT_SCHEDULER_ENABLED=false PAPERCLIP_DEPLOYMENT_MODE=authenticated PAPERCLIP_AUTH_PUBLIC_BASE_URL="$url")
 ready() {
   curl -fsS --max-time 3 -H "Host: $host" http://127.0.0.1:3100/api/health 2>/dev/null |
     node -e 'try {process.exit(JSON.parse(require("fs").readFileSync(0)).status==="ok"?0:1)} catch {process.exit(1)}'
@@ -56,10 +56,36 @@ if ! gh codespace ports visibility 3100:private -c "$CODESPACE_NAME" 2>/dev/null
   done
   $private || { echo "No se confirmó la privacidad. En Puertos, marca 3100 como privado y vuelve a ejecutar."; exit 1; }
 fi
+health() {
+  curl -fsS --max-time 5 -H "Host: $host" http://127.0.0.1:3100/api/health |
+    node -pe 'JSON.parse(require("fs").readFileSync(0))[process.argv[1]]' "$1"
+}
+# Only restart the previous launcher in this private state directory.
+restart=false
+if [[ -z ${probe:-} && $(health deploymentMode) == local_trusted ]]; then
+  for proc in /proc/[0-9]*; do
+    [[ $(readlink "$proc/cwd" || true) == "$state" ]] || continue
+    mapfile -d '' -t args < "$proc/cmdline" || continue
+    [[ ${args[1]:-} == "$runtime/node_modules/.bin/paperclipai" &&
+       ${args[2]:-} == onboard && ${args[3]:-} == --yes ]] || continue
+    kill -TERM "${proc##*/}"
+    for i in {1..60}; do
+      [[ -d $proc && $(ps -p "${proc##*/}" -o stat=) != Z* ]] || break
+      sleep 1
+    done
+    [[ ! -d $proc || $(ps -p "${proc##*/}" -o stat=) == Z* ]] || { echo "Paperclip sigue cerrándose."; exit 1; }
+    restart=true
+    break
+  done
+  $restart || { echo "Reinicia este Codespace y ejecuta de nuevo el comando."; exit 1; }
+fi
 if [[ -n ${probe:-} ]]; then
   kill "$probe"
   wait "$probe" || true
   trap - EXIT
+  restart=true
+fi
+if $restart; then
   nohup "${clean[@]}" paperclipai onboard --yes >server.log 2>&1 </dev/null 9>&- &
   pid=$!
   for i in {1..180}; do
@@ -69,7 +95,37 @@ if [[ -n ${probe:-} ]]; then
   done
   ready || { echo "Revisa $state/server.log en privado."; exit 1; }
 fi
-echo "Panel en Chrome Android: $url"
+[[ $(health deploymentMode) == authenticated ]] || exit 1
+config="$state/data/instances/default/config.json"
+node - "$config" "$url" <<'JS'
+const fs = require("node:fs");
+const [file,url] = process.argv.slice(2);
+const cfg = JSON.parse(fs.readFileSync(file));
+if (cfg.server.deploymentMode !== "authenticated") {
+  cfg.server.deploymentMode = "authenticated";
+  Object.assign(cfg.auth, {baseUrlMode:"explicit", publicBaseUrl:url});
+  fs.writeFileSync(file+".new", JSON.stringify(cfg,null,2)+"\n", {mode:0o600});
+  fs.renameSync(file+".new", file);
+}
+JS
+if [[ ${1:-} != --background && -t 1 ]]; then
+  if [[ $(health bootstrapStatus) == bootstrap_pending ]]; then
+    "${clean[@]}" paperclipai auth bootstrap-ceo --base-url "$url"
+    exit
+  fi
+  # Never put the claim code in lifecycle output or command arguments.
+  claim=$(grep -Eo '/board-claim/[a-f0-9]{48}\?code=[a-f0-9]{24}' server.log | head -1 || true)
+  if [[ -n $claim ]] && printf 'url = "http://127.0.0.1:3100/api%s"\n' "$claim" |
+      curl -q -fs --config - | grep -q '"available"'; then
+    echo "Enlace privado de un solo uso. No lo compartas ni envíes capturas."
+    echo "$url$claim"
+    echo "Sign in / Create account → Claim ownership"
+  else
+    echo "Panel en Chrome Android: $url"
+  fi
+else
+  echo "Panel en Chrome Android: $url"
+fi
 exec 9>&-
 chatgpt() { "${clean[@]}" codex login status 2>&1 | grep -qi 'logged in using chatgpt'; }
 if ! chatgpt && [[ ${1:-} != --background && -t 0 ]]; then
