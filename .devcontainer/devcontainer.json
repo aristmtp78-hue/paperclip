@@ -1,0 +1,15 @@
+{
+  "name": "Paperclip",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [3100],
+  "portsAttributes": {
+    "3100": { "label": "Paperclip", "onAutoForward": "notify" },
+    "5432": { "onAutoForward": "ignore" },
+    "54329": { "onAutoForward": "ignore" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postAttachCommand": "bash .devcontainer/start.sh --background"
+}
