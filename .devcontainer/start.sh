@@ -62,7 +62,18 @@ health() {
 }
 # Only restart the previous launcher in this private state directory.
 restart=false
-if [[ -z ${probe:-} && $(health deploymentMode) == local_trusted ]]; then
+claim_status() {
+  claim=$(grep -Eo '/board-claim/[a-f0-9]{48}\?code=[a-f0-9]{24}' server.log | head -1 || true)
+  status=none
+  if [[ -n $claim ]]; then
+    status=$(printf 'url = "http://127.0.0.1:3100/api%s"\n' "$claim" |
+      curl -q -fs --max-time 5 --config - |
+      node -pe 'JSON.parse(require("fs").readFileSync(0)).status' 2>/dev/null) || status=unknown
+  fi
+}
+status=none
+if [[ -z ${probe:-} ]]; then claim_status; fi
+if [[ -z ${probe:-} && ( $(health deploymentMode) == local_trusted || $status == expired ) ]]; then
   for proc in /proc/[0-9]*; do
     [[ $(readlink "$proc/cwd" || true) == "$state" ]] || continue
     mapfile -d '' -t args < "$proc/cmdline" || continue
@@ -114,9 +125,8 @@ if [[ ${1:-} != --background && -t 1 ]]; then
     exit
   fi
   # Never put the claim code in lifecycle output or command arguments.
-  claim=$(grep -Eo '/board-claim/[a-f0-9]{48}\?code=[a-f0-9]{24}' server.log | head -1 || true)
-  if [[ -n $claim ]] && printf 'url = "http://127.0.0.1:3100/api%s"\n' "$claim" |
-      curl -q -fs --config - | grep -q '"available"'; then
+  claim_status
+  if [[ $status == available ]]; then
     echo "Enlace privado de un solo uso. No lo compartas ni envíes capturas."
     echo "$url$claim"
     echo "Sign in / Create account → Claim ownership"
@@ -128,12 +138,12 @@ else
 fi
 exec 9>&-
 chatgpt() { "${clean[@]}" codex login status 2>&1 | grep -qi 'logged in using chatgpt'; }
-if ! chatgpt && [[ ${1:-} != --background && -t 0 ]]; then
+if ! chatgpt && [[ ${1:-} == --codex && -t 0 ]]; then
   echo "Autoriza Codex con ChatGPT. No compartas el código."
   "${clean[@]}" codex login --device-auth || true
 fi
 if chatgpt; then
   echo "Codex conectado con ChatGPT. Selecciona Codex local en Paperclip."
 else
-  echo "Codex pendiente. Ejecuta bash .devcontainer/start.sh en la terminal."
+  echo "Codex pendiente (opcional). El panel funciona sin Codex."
 fi
