@@ -25,9 +25,13 @@ if [[ ! -f $runtime/installed ]]; then
   touch "$runtime/installed"
 fi
 
+# The Codespaces tunnel can rewrite the browser Origin to its local endpoint.
+# Match Paperclip's board mutation policy and keep Better Auth CSRF checks on.
+origins="$url,http://localhost:3100,http://127.0.0.1:3100"
 # Keep tokens, API keys and external database settings out of the server.
 clean=(env -i HOME="$HOME" USER="$USER" PATH="$PATH" LANG=C.UTF-8
   PAPERCLIP_HOME="$state/data" PAPERCLIP_ALLOWED_HOSTNAMES="$host"
+  PAPERCLIP_AUTH_BASE_URL_MODE=explicit BETTER_AUTH_TRUSTED_ORIGINS="$origins"
   PAPERCLIP_PUBLIC_URL="$url" HOST=127.0.0.1 PORT=3100
   HEARTBEAT_SCHEDULER_ENABLED=false PAPERCLIP_DEPLOYMENT_MODE=authenticated PAPERCLIP_AUTH_PUBLIC_BASE_URL="$url")
 ready() {
@@ -73,7 +77,8 @@ claim_status() {
 }
 status=none
 if [[ -z ${probe:-} ]]; then claim_status; fi
-if [[ -z ${probe:-} && ( $(health deploymentMode) == local_trusted || $status == expired ) ]]; then
+if [[ -z ${probe:-} && ( $(health deploymentMode) == local_trusted ||
+      $status == expired || $(cat auth-origins 2>/dev/null || true) != "$origins" ) ]]; then
   for proc in /proc/[0-9]*; do
     [[ $(readlink "$proc/cwd" || true) == "$state" ]] || continue
     mapfile -d '' -t args < "$proc/cmdline" || continue
@@ -107,6 +112,9 @@ if $restart; then
   ready || { echo "Revisa $state/server.log en privado."; exit 1; }
 fi
 [[ $(health deploymentMode) == authenticated ]] || exit 1
+if $restart; then
+  printf '%s\n' "$origins" >auth-origins
+fi
 config="$state/data/instances/default/config.json"
 node - "$config" "$url" <<'JS'
 const fs = require("node:fs");
