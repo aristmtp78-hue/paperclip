@@ -17,3 +17,15 @@ El modo authenticated exige una sesión de Paperclip además del acceso privado 
 No compartas el Codespace ni cambies la visibilidad del puerto. Si falla la comprobación, revisa en Puertos que 3100 esté reenviado como privado. No reenvíes PostgreSQL. Los datos, secretos locales y registros quedan en /workspaces/.paperclip-local fuera del repositorio. Se pierden al eliminar el Codespace. El inicio desactiva el programador de heartbeats y excluye las claves API del entorno del servidor.
 
 [Paperclip](../README.md) · [Adaptador Codex](../docs/adapters/codex-local.md) · [Acceso con ChatGPT](https://developers.openai.com/codex/auth/) · [Puertos de GitHub](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace)
+
+## Acceso desde un PC sin código de dispositivo
+
+El navegador del PC debe poder devolver la autorización al puerto local 1455 del Codespace. Con GitHub CLI autenticada en el PC, el Codespace existente activo y SSH disponible, ejecuta este comando en una terminal **del PC**. Selecciona el Codespace de Paperclip si GitHub lo solicita. Comprueba antes que el uso esté dentro de la cuota gratuita.
+
+```sh
+gh codespace ssh -R aristmtp78-hue/paperclip -- -t -o ExitOnForwardFailure=yes -L 1455:127.0.0.1:1455 "cd /workspaces/paperclip && git pull --ff-only && bash pc --pc"
+```
+
+Si prefieres la terminal web del Codespace, deja `gh codespace ports forward 1455:1455 -R aristmtp78-hue/paperclip` abierto en el PC y ejecuta `git pull --ff-only && bash pc --pc` en la terminal web. Con VS Code de escritorio conectado al Codespace también puedes reenviar 1455 a localhost:1455 desde Puertos. Mantén el puerto privado y cierra el reenvío al terminar.
+
+Abre la URL de OpenAI en el navegador del mismo PC y elige tu cuenta de ChatGPT. La terminal verifica el método de inicio de sesión sin enviar tareas a modelos. Nunca compartas las URL de autenticación o de retorno. El panel sigue en el puerto privado 3100. Usa el enlace de activación de Paperclip si se muestra.

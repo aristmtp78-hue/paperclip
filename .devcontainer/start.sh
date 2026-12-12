@@ -130,25 +130,33 @@ JS
 if [[ ${1:-} != --background && -t 1 ]]; then
   if [[ $(health bootstrapStatus) == bootstrap_pending ]]; then
     "${clean[@]}" paperclipai auth bootstrap-ceo --base-url "$url"
-    exit
-  fi
-  # Never put the claim code in lifecycle output or command arguments.
-  claim_status
-  if [[ $status == available ]]; then
-    echo "Enlace privado de un solo uso. No lo compartas ni envíes capturas."
-    echo "$url$claim"
-    echo "Sign in / Create account → Claim ownership"
   else
-    echo "Panel en Chrome Android: $url"
+    # Never put the claim code in lifecycle output or command arguments.
+    claim_status
+    if [[ $status == available ]]; then
+      echo "Enlace privado de un solo uso. No lo compartas ni envíes capturas."
+      echo "$url$claim"
+      echo "Sign in / Create account → Claim ownership"
+    else
+      echo "Panel privado: $url"
+    fi
   fi
 else
-  echo "Panel en Chrome Android: $url"
+  echo "Panel privado: $url"
 fi
 exec 9>&-
 chatgpt() { "${clean[@]}" codex login status 2>&1 | grep -qi 'logged in using chatgpt'; }
-if ! chatgpt && [[ ${1:-} == --codex && -t 0 ]]; then
-  echo "Autoriza Codex con ChatGPT. No compartas el código."
-  "${clean[@]}" codex login --device-auth || true
+if ! chatgpt && [[ -t 0 ]]; then
+  case ${1:-} in
+    --pc)
+      echo "Abre el enlace de Codex en el PC que reenvía localhost:1455. No compartas la URL."
+      "${clean[@]}" codex login || echo "Inicio de sesión incompleto. El panel sigue disponible."
+      ;;
+    --codex)
+      echo "Autoriza Codex con ChatGPT. No compartas el código."
+      "${clean[@]}" codex login --device-auth || true
+      ;;
+  esac
 fi
 if chatgpt; then
   echo "Codex conectado con ChatGPT. Selecciona Codex local en Paperclip."
