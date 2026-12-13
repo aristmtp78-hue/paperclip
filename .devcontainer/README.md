@@ -29,3 +29,7 @@ gh codespace ssh -R aristmtp78-hue/paperclip -- -t -o ExitOnForwardFailure=yes -
 Si prefieres la terminal web del Codespace, deja `gh codespace ports forward 1455:1455 -R aristmtp78-hue/paperclip` abierto en el PC y ejecuta `git pull --ff-only && bash pc --pc` en la terminal web. Con VS Code de escritorio conectado al Codespace también puedes reenviar 1455 a localhost:1455 desde Puertos. Mantén el puerto privado y cierra el reenvío al terminar.
 
 Abre la URL de OpenAI en el navegador del mismo PC y elige tu cuenta de ChatGPT. La terminal verifica el método de inicio de sesión sin enviar tareas a modelos. Nunca compartas las URL de autenticación o de retorno. El panel sigue en el puerto privado 3100. Usa el enlace de activación de Paperclip si se muestra.
+
+### Vincular la suscripción al asistente de Paperclip
+
+El acceso general de Codex CLI y el acceso de la organización son independientes. En un Codespace personal sin otros usuarios conectados, mantén abierto el túnel local 1455. Con el asistente en OpenAI Subscription, ejecuta `bash pc --conectar` en la terminal del Codespace. Pulsa una vez **Start sign-in again** en Paperclip durante los siguientes tres minutos. Abre el enlace de la terminal en tu PC. Ignora el código del panel y vuelve a Paperclip tras autorizar. Paperclip verifica y guarda la suscripción con los permisos de la conexión seleccionada. No compartas códigos, capturas ni enlaces de autorización.
